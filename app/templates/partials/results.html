@@ -1,0 +1,192 @@
+<div class="space-y-6 fade-in">
+    <!-- Stats Bar -->
+    <div class="bg-white rounded-lg shadow p-4">
+        <div class="grid grid-cols-2 md:grid-cols-5 gap-4 text-center">
+            <div>
+                <div class="text-2xl font-bold text-indigo-600">{{ n_nodes }}</div>
+                <div class="text-xs text-gray-500">Candidate Nodes</div>
+            </div>
+            <div>
+                <div class="text-2xl font-bold text-indigo-600">{{ n_edges }}</div>
+                <div class="text-xs text-gray-500">Conflict Edges</div>
+            </div>
+            <div>
+                <div class="text-2xl font-bold text-red-600">{{ n_conflicted }}</div>
+                <div class="text-xs text-gray-500">Meetings to Reschedule</div>
+            </div>
+            <div>
+                <div class="text-2xl font-bold text-purple-600">{{ "%.0f"|format(quantum_time_ms) }}ms</div>
+                <div class="text-xs text-gray-500">Quantum Time</div>
+            </div>
+            <div>
+                <div class="text-2xl font-bold text-gray-600">{{ "%.0f"|format(classical_time_ms) }}ms</div>
+                <div class="text-xs text-gray-500">Classical Time</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Side by side: Quantum vs Classical -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Quantum Results -->
+        <div class="bg-white rounded-lg shadow">
+            <div class="px-4 py-3 border-b bg-gradient-to-r from-indigo-50 to-purple-50">
+                <h3 class="text-lg font-semibold text-indigo-800">
+                    &#9883; Quantum Solutions (Pulser QAA)
+                </h3>
+                <p class="text-xs text-indigo-500">Neutral atom MIS via Rydberg blockade</p>
+            </div>
+            <div class="divide-y">
+                {% for rec in quantum_recs %}
+                <div class="p-4">
+                    <div class="flex items-center justify-between mb-2">
+                        <div>
+                            <span class="text-sm font-semibold text-indigo-700">Solution #{{ rec.rank }}</span>
+                            <span class="ml-2 text-xs text-gray-500">
+                                {{ rec.meetings_scheduled }} meetings &middot;
+                                confidence: {{ "%.1f"|format(rec.confidence * 100) }}% &middot;
+                                {{ rec.sample_count }} samples
+                            </span>
+                        </div>
+                        <div id="rec-status-{{ rec.id }}">
+                            <button
+                                hx-patch="/api/recommendations/{{ rec.id }}/approve"
+                                hx-target="#rec-status-{{ rec.id }}"
+                                hx-swap="innerHTML"
+                                class="px-3 py-1 bg-green-100 text-green-700 text-xs rounded-full hover:bg-green-200 transition mr-1">
+                                Approve
+                            </button>
+                            <button
+                                hx-patch="/api/recommendations/{{ rec.id }}/reject"
+                                hx-target="#rec-status-{{ rec.id }}"
+                                hx-swap="innerHTML"
+                                class="px-3 py-1 bg-red-100 text-red-700 text-xs rounded-full hover:bg-red-200 transition">
+                                Reject
+                            </button>
+                        </div>
+                    </div>
+                    <div class="text-xs font-mono text-gray-400 mb-2">{{ rec.bitstring }}</div>
+                    {% for ch in rec.changes %}
+                    <div class="ml-4 py-1 text-sm">
+                        <span class="font-medium text-gray-700">{{ ch.meeting_id }}</span>
+                        <span class="text-gray-400">&rarr;</span>
+                        <span class="text-indigo-600">{{ ch.utc }}</span>
+                        <span class="text-xs text-gray-500">
+                            ({{ ch.report_name }}: {{ ch.report_local }} &middot; Manager: {{ ch.manager_local }})
+                        </span>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endfor %}
+                {% if not quantum_recs %}
+                <div class="p-4 text-gray-500 text-sm">No valid quantum solutions found.</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Classical Results -->
+        <div class="bg-white rounded-lg shadow">
+            <div class="px-4 py-3 border-b bg-gray-50">
+                <h3 class="text-lg font-semibold text-gray-800">
+                    Classical Solutions (OR-Tools CP-SAT)
+                </h3>
+                <p class="text-xs text-gray-500">Exact solver baseline</p>
+            </div>
+            <div class="divide-y">
+                {% for rec in classical_recs %}
+                <div class="p-4">
+                    <div class="flex items-center justify-between mb-2">
+                        <div>
+                            <span class="text-sm font-semibold text-gray-700">Solution #{{ rec.rank }}</span>
+                            <span class="ml-2 text-xs text-gray-500">
+                                {{ rec.meetings_scheduled }} meetings &middot; exact solution
+                            </span>
+                        </div>
+                        <div id="rec-status-{{ rec.id }}">
+                            <button
+                                hx-patch="/api/recommendations/{{ rec.id }}/approve"
+                                hx-target="#rec-status-{{ rec.id }}"
+                                hx-swap="innerHTML"
+                                class="px-3 py-1 bg-green-100 text-green-700 text-xs rounded-full hover:bg-green-200 transition mr-1">
+                                Approve
+                            </button>
+                            <button
+                                hx-patch="/api/recommendations/{{ rec.id }}/reject"
+                                hx-target="#rec-status-{{ rec.id }}"
+                                hx-swap="innerHTML"
+                                class="px-3 py-1 bg-red-100 text-red-700 text-xs rounded-full hover:bg-red-200 transition">
+                                Reject
+                            </button>
+                        </div>
+                    </div>
+                    <div class="text-xs font-mono text-gray-400 mb-2">{{ rec.bitstring }}</div>
+                    {% for ch in rec.changes %}
+                    <div class="ml-4 py-1 text-sm">
+                        <span class="font-medium text-gray-700">{{ ch.meeting_id }}</span>
+                        <span class="text-gray-400">&rarr;</span>
+                        <span class="text-gray-600">{{ ch.utc }}</span>
+                        <span class="text-xs text-gray-500">
+                            ({{ ch.report_name }}: {{ ch.report_local }} &middot; Manager: {{ ch.manager_local }})
+                        </span>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endfor %}
+                {% if not classical_recs %}
+                <div class="p-4 text-gray-500 text-sm">No classical solutions found.</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Quantum Visualizations -->
+    <div class="bg-white rounded-lg shadow">
+        <div class="px-4 py-3 border-b bg-gradient-to-r from-indigo-50 to-purple-50">
+            <h3 class="text-lg font-semibold text-indigo-800">Quantum Visualizations</h3>
+            <p class="text-xs text-indigo-500">Atom register, pulse sequence, and measurement results</p>
+        </div>
+        <div class="p-4">
+            {% if register_validation %}
+            <div class="mb-4 p-3 bg-indigo-50 rounded-lg text-sm">
+                <span class="font-semibold text-indigo-700">Register Validation:</span>
+                {{ register_validation.n_atoms }} atoms &middot;
+                Conflicts within blockade: {{ register_validation.conflicts_within_blockade }} &middot;
+                Conflicts outside blockade: {{ register_validation.conflicts_outside_blockade }}
+            </div>
+            {% endif %}
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {% if conflict_graph_plot %}
+                <div>
+                    <h4 class="text-sm font-semibold text-gray-700 mb-2">Conflict Graph</h4>
+                    <img src="data:image/png;base64,{{ conflict_graph_plot }}" alt="Conflict Graph"
+                         class="w-full rounded border">
+                </div>
+                {% endif %}
+
+                {% if atom_register_plot %}
+                <div>
+                    <h4 class="text-sm font-semibold text-gray-700 mb-2">Atom Register Layout</h4>
+                    <img src="data:image/png;base64,{{ atom_register_plot }}" alt="Atom Register"
+                         class="w-full rounded border">
+                </div>
+                {% endif %}
+
+                {% if pulse_sequence_plot %}
+                <div>
+                    <h4 class="text-sm font-semibold text-gray-700 mb-2">QAA Pulse Sequence</h4>
+                    <img src="data:image/png;base64,{{ pulse_sequence_plot }}" alt="Pulse Sequence"
+                         class="w-full rounded border">
+                </div>
+                {% endif %}
+
+                {% if results_histogram_plot %}
+                <div>
+                    <h4 class="text-sm font-semibold text-gray-700 mb-2">Measurement Results</h4>
+                    <img src="data:image/png;base64,{{ results_histogram_plot }}" alt="Results Histogram"
+                         class="w-full rounded border">
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
